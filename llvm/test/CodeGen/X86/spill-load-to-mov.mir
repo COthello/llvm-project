@@ -1,0 +1,100 @@
+# RUN: llc -mtriple=x86_64 -run-pass=spill-load-to-mov \
+# RUN:   -verify-machineinstrs %s -o - | FileCheck %s
+
+---
+name: forwards_unchanged_register
+tracksRegLiveness: true
+stack:
+  - { id: 0, type: spill-slot, offset: 0, size: 8, alignment: 8 }
+body: |
+  bb.0:
+    liveins: $rax, $rcx
+
+    ; CHECK-LABEL: name: forwards_unchanged_register
+    ; CHECK: MOV64mr %stack.0, 1, $noreg, 0, $noreg, $rax
+    ; CHECK: $rcx = ADD64ri8 $rcx, 1
+    ; CHECK-NOT: $rbx = MOV64rm
+    ; CHECK: $rbx = COPY $rax
+    ; CHECK: RET 0, implicit $rbx
+    MOV64mr %stack.0, 1, $noreg, 0, $noreg, $rax :: (store (s64) into %stack.0)
+    $rcx = ADD64ri8 $rcx, 1, implicit-def $eflags
+    $rbx = MOV64rm %stack.0, 1, $noreg, 0, $noreg :: (load (s64) from %stack.0)
+    RET 0, implicit $rbx
+...
+
+---
+name: keeps_reload_after_clobber
+tracksRegLiveness: true
+stack:
+  - { id: 0, type: spill-slot, offset: 0, size: 8, alignment: 8 }
+body: |
+  bb.0:
+    liveins: $rax
+
+    ; CHECK-LABEL: name: keeps_reload_after_clobber
+    ; CHECK: MOV64mr %stack.0, 1, $noreg, 0, $noreg, $rax
+    ; CHECK: $rax = MOV64ri 42
+    ; CHECK: $rbx = MOV64rm %stack.0
+    ; CHECK-NOT: $rbx = COPY $rax
+    MOV64mr %stack.0, 1, $noreg, 0, $noreg, $rax :: (store (s64) into %stack.0)
+    $rax = MOV64ri 42
+    $rbx = MOV64rm %stack.0, 1, $noreg, 0, $noreg :: (load (s64) from %stack.0)
+    RET 0, implicit $rbx
+...
+
+---
+name: keeps_reload_after_unknown_store
+tracksRegLiveness: true
+stack:
+  - { id: 0, type: spill-slot, offset: 0, size: 8, alignment: 8 }
+body: |
+  bb.0:
+    liveins: $rax, $rdi
+
+    ; CHECK-LABEL: name: keeps_reload_after_unknown_store
+    ; CHECK: MOV64mr %stack.0, 1, $noreg, 0, $noreg, $rax
+    ; CHECK: MOV64mi32 $rdi, 1, $noreg, 0, $noreg, 7
+    ; CHECK: $rbx = MOV64rm %stack.0
+    ; CHECK-NOT: $rbx = COPY $rax
+    MOV64mr %stack.0, 1, $noreg, 0, $noreg, $rax :: (store (s64) into %stack.0)
+    MOV64mi32 $rdi, 1, $noreg, 0, $noreg, 7 :: (store (s64))
+    $rbx = MOV64rm %stack.0, 1, $noreg, 0, $noreg :: (load (s64) from %stack.0)
+    RET 0, implicit $rbx
+...
+
+---
+name: keeps_partial_reload
+tracksRegLiveness: true
+stack:
+  - { id: 0, type: spill-slot, offset: 0, size: 8, alignment: 8 }
+body: |
+  bb.0:
+    liveins: $rax
+
+    ; CHECK-LABEL: name: keeps_partial_reload
+    ; CHECK: MOV64mr %stack.0, 1, $noreg, 0, $noreg, $rax
+    ; CHECK: $eax = MOV32rm %stack.0
+    ; CHECK-NOT: $eax = COPY $rax
+    MOV64mr %stack.0, 1, $noreg, 0, $noreg, $rax :: (store (s64) into %stack.0)
+    $eax = MOV32rm %stack.0, 1, $noreg, 0, $noreg :: (load (s32) from %stack.0)
+    RET 0, implicit $eax
+...
+
+---
+name: removes_reload_to_same_register
+tracksRegLiveness: true
+stack:
+  - { id: 0, type: spill-slot, offset: 0, size: 8, alignment: 8 }
+body: |
+  bb.0:
+    liveins: $rax
+
+    ; CHECK-LABEL: name: removes_reload_to_same_register
+    ; CHECK: MOV64mr %stack.0, 1, $noreg, 0, $noreg, $rax
+    ; CHECK-NOT: killed $rax
+    ; CHECK-NOT: $rax = MOV64rm
+    ; CHECK: RET 0, implicit $rax
+    MOV64mr %stack.0, 1, $noreg, 0, $noreg, killed $rax :: (store (s64) into %stack.0)
+    $rax = MOV64rm %stack.0, 1, $noreg, 0, $noreg :: (load (s64) from %stack.0)
+    RET 0, implicit $rax
+...

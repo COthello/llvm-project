@@ -101,6 +101,9 @@ static cl::opt<bool> DisableCGP("disable-cgp", cl::Hidden,
     cl::desc("Disable Codegen Prepare"));
 static cl::opt<bool> DisableCopyProp("disable-copyprop", cl::Hidden,
     cl::desc("Disable Copy Propagation pass"));
+static cl::opt<bool> EnableSpillLoadToMov(
+    "spill-load-to-mov", cl::Hidden,
+    cl::desc("Forward unchanged spilled registers to local reloads"));
 static cl::opt<bool> DisablePartialLibcallInlining("disable-partial-libcall-inlining",
     cl::Hidden, cl::desc("Disable Partial Libcall Inlining"));
 static cl::opt<bool> DisableAtExitBasedGlobalDtorLowering(
@@ -1162,6 +1165,9 @@ void TargetPassConfig::addMachinePasses() {
 
   // Run post-ra passes.
   addPostRegAlloc();
+
+  if (EnableSpillLoadToMov)
+    addPass(createSpillLoadToMovPass());
 
   addPass(&RemoveRedundantDebugValuesID);
 

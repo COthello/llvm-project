@@ -224,6 +224,7 @@ add_llvm_component_library(LLVMCodeGen
   ShrinkWrap.cpp
   SjLjEHPrepare.cpp
   SlotIndexes.cpp
+  SpillLoadToMov.cpp
   SpillPlacement.cpp
   SplitKit.cpp
   StackColoring.cpp
