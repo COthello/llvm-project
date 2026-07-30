@@ -389,6 +389,10 @@ LLVM_ABI extern char &MachineCopyPropagationID;
 LLVM_ABI MachineFunctionPass *
 createMachineCopyPropagationPass(bool UseCopyInstr);
 
+/// Replace a stack-slot reload with a physical-register copy when the register
+/// used by the dominating local spill still contains the stored value.
+LLVM_ABI FunctionPass *createSpillLoadToMovPass();
+
 /// MachineLateInstrsCleanup - This pass removes redundant identical
 /// instructions after register allocation and rematerialization.
 LLVM_ABI extern char &MachineLateInstrsCleanupID;
